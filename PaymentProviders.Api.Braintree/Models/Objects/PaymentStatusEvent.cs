@@ -26,7 +26,7 @@ public class PaymentStatusEvent
 	public bool? Terminal { get; set; }
 
 	[JsonProperty("processorResponse")]
-	public JToken? ProcessorResponse { get; set; }
+	public dynamic? ProcessorResponse { get; set; }
 
 	[JsonProperty("networkResponse")]
 	public PaymentNetworkResponse? NetworkResponse { get; set; }
