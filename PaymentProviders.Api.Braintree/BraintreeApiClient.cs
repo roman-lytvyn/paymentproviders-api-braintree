@@ -35,6 +35,7 @@ public sealed partial class BraintreeApiClient
 			BaseAddress = new Uri("https://" + host),
 			Timeout = settings.Timeout
 		};
+		httpClient.DefaultRequestHeaders.UserAgent.Add(new System.Net.Http.Headers.ProductInfoHeaderValue("PaymentProviders.Api.Braintree", typeof(BraintreeApiClient).Assembly.GetName().Version?.ToString(3)));
 		var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes(settings.PublicKey + ":" + settings.PrivateKey));
 		httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
 		httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
