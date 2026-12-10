@@ -4,21 +4,25 @@ namespace PaymentProviders.Api.Braintree.IntegrationTests;
 
 /// <summary>
 /// The kinds of <see cref="BraintreeWebhookKinds"/> no test can have delivered, each with the reason.
-/// Settling a sandbox transaction is an API call and is delivered for real, see <see cref="WebhookDeliveryTests"/>.
+/// Each kind in <see cref="Delivered"/> is triggered by an API call and received through the webhook inbox, see <see cref="WebhookDeliveryTests"/>.
 /// </summary>
 public static class WebhookLimits
 {
 	/// <summary>The kinds the delivery tests receive.</summary>
-	public static IReadOnlyCollection<string> Delivered { get; } = new[] { BraintreeWebhookKinds.TransactionSettled };
+	public static IReadOnlyCollection<string> Delivered { get; } = new[]
+	{
+		BraintreeWebhookKinds.TransactionSettled, BraintreeWebhookKinds.DisputeOpened, BraintreeWebhookKinds.DisputeAccepted,
+		BraintreeWebhookKinds.SubscriptionWentActive, BraintreeWebhookKinds.SubscriptionChargedSuccessfully, BraintreeWebhookKinds.SubscriptionCanceled
+	};
 
 	public static IReadOnlyDictionary<string, string> Reasons { get; } = LibraryKinds().Except(Delivered).ToDictionary(kind => kind, Reason);
 
 	private static string Reason(string kind)
 	{
 		if (kind.StartsWith("dispute_", StringComparison.Ordinal))
-			return "Follows a dispute, which the sandbox raises only for special amounts and after a delay.";
+			return "Follows a dispute outcome the sandbox does not produce on demand (a won, lost, expired or reviewed dispute needs Braintree or the card network to decide).";
 		if (kind.StartsWith("subscription_", StringComparison.Ordinal))
-			return "Follows a subscription, which needs a plan the sandbox account does not have.";
+			return "Follows a billing cycle event (renewal, trial end, past due, expiry) that the sandbox does not produce on demand.";
 		if (kind.StartsWith("local_payment_", StringComparison.Ordinal) || kind.StartsWith("partner_merchant_", StringComparison.Ordinal)
 			|| kind.StartsWith("oauth_", StringComparison.Ordinal) || kind.StartsWith("connected_merchant_", StringComparison.Ordinal))
 			return "Follows an action of a buyer wallet or a partner account that no test can perform.";

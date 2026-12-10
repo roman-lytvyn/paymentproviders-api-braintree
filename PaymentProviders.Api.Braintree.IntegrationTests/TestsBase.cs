@@ -29,6 +29,7 @@ public abstract class TestsBase
 	/// <summary>Fails the test unless Braintree refused the call.</summary>
 	protected internal static void Refused(BraintreeResponse response, string? errorClass = null)
 	{
+		TestContext.Out.WriteLine($"Refused: {Describe(response)}");
 		Assert.That(response.IsSuccess, Is.False, "The call was expected to be refused.");
 		Assert.That(response.Error, Is.Not.Null);
 		if (errorClass != null)
@@ -57,7 +58,11 @@ public abstract class TestsBase
 	{
 		if (response.Error == null)
 			return $"{(int)response.StatusCode} (no error)";
-		return Regex.Replace($"{(int)response.StatusCode} {response.Error}", @"https?://\S+|[^\s@]+@[^\s@]+", "***");
+		var text = Regex.Replace($"{(int)response.StatusCode} {response.Error}", @"https?://\S+|[^\s@]+@[^\s@]+", "***");
+		foreach (var secret in new[] { BraintreeTestConfig.MerchantId, BraintreeTestConfig.PublicKey, BraintreeTestConfig.PrivateKey })
+			if (!string.IsNullOrEmpty(secret))
+				text = text.Replace(secret, "***");
+		return text;
 	}
 
 	/// <summary>A single-use payment method token for a sandbox test card.</summary>
@@ -92,5 +97,65 @@ public abstract class TestsBase
 			Transaction = new TransactionInput { Amount = amount }
 		}));
 		return response.Value!.Transaction!.Id!;
+	}
+
+	/// <summary>Test card whose charge raises an open dispute at once.</summary>
+	protected internal const string DisputeCard = "4023898493988028";
+
+	/// <summary>Moves a sandbox transaction to settled; false when Braintree did not let it move.</summary>
+	protected internal static async Task<bool> TrySettleAsync(string transactionId)
+	{
+		for (var attempt = 0; attempt < 6; attempt++)
+		{
+			if ((await Client.Transactions.SandboxSettleTransactionAsync(new SandboxSettleTransactionInput { TransactionId = transactionId, SettlementState = SandboxSettlementState.Settled })).IsSuccess)
+				return true;
+			await Task.Delay(3000);
+		}
+		return false;
+	}
+
+	/// <summary>A customer with vaulted cards; removes the cards and then the customer when disposed.</summary>
+	protected internal sealed class CustomerScope : IAsyncDisposable
+	{
+		private readonly List<string> _methods = new();
+
+		private CustomerScope(string id) => Id = id;
+
+		public string Id { get; }
+
+		public static async Task<CustomerScope> CreateAsync() => new(await CreateCustomerAsync());
+
+		public async Task<string> VaultCardAsync(string number = "4111111111111111")
+		{
+			var response = Ok(await Client.PaymentMethods.VaultPaymentMethodAsync(new VaultPaymentMethodInput { PaymentMethodId = await TokenizeCardAsync(number), CustomerId = Id }));
+			var id = response.Value!.PaymentMethod!.Id!;
+			_methods.Add(id);
+			return id;
+		}
+
+		public async ValueTask DisposeAsync()
+		{
+			foreach (var method in _methods)
+				await Client.PaymentMethods.DeletePaymentMethodFromVaultAsync(new DeletePaymentMethodFromVaultInput { PaymentMethodId = method });
+			await Client.Customers.DeleteCustomerAsync(new DeleteCustomerInput { CustomerId = Id });
+		}
+	}
+
+	/// <summary>Charges the dispute card and waits for the open dispute the sandbox raises for it, settling the charge if none appears.</summary>
+	protected internal static async Task<(string TransactionId, string DisputeId)> OpenDisputeAsync(CustomerScope customer)
+	{
+		var method = await customer.VaultCardAsync(DisputeCard);
+		var transaction = Ok(await Client.Transactions.ChargePaymentMethodAsync(new ChargePaymentMethodInput { PaymentMethodId = method, Transaction = new TransactionInput { Amount = $"{Random.Shared.Next(11, 99)}.{Random.Shared.Next(10, 99)}" } })).Value!.Transaction!.Id!;
+		for (var attempt = 0; attempt < 10; attempt++)
+		{
+			var found = Ok(await Client.Disputes.SearchAsync(new DisputeSearchInput { Transaction = new DisputeTransactionSearchInput { TransactionId = new SearchValueInput { Is = transaction } } }, first: 5));
+			var dispute = found.Value?.Edges?.FirstOrDefault()?.Node?.Id;
+			if (dispute != null)
+				return (transaction, dispute);
+			if (attempt == 2)
+				await TrySettleAsync(transaction);
+			await Task.Delay(3000);
+		}
+		throw new InvalidOperationException("The sandbox raised no dispute for the transaction.");
 	}
 }

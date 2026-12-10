@@ -7,6 +7,7 @@ namespace PaymentProviders.Api.Braintree.IntegrationTests;
 /// variable, with a JSON key file as the fallback. The file is named by <c>BRAINTREE_KEY_FILE</c> and holds the members
 /// named in brackets:
 /// <list type="bullet">
+/// <item><c>BRAINTREE_MERCHANT_ID</c> [<c>merchantId</c>] - the merchant id of the sandbox account; never written to the test output.</item>
 /// <item><c>BRAINTREE_PUBLIC_KEY</c> [<c>publicKey</c>] - the public key of an API key of the sandbox control panel.</item>
 /// <item><c>BRAINTREE_PRIVATE_KEY</c> [<c>privateKey</c>] - the private key of the same pair.</item>
 /// <item><c>BRAINTREE_WEBHOOK_CHANNEL</c> [<c>webhookChannel</c>] - optional: the channel of the webhook inbox that a
@@ -15,6 +16,8 @@ namespace PaymentProviders.Api.Braintree.IntegrationTests;
 /// </summary>
 public static class BraintreeTestConfig
 {
+	public static string? MerchantId => Read("BRAINTREE_MERCHANT_ID", "merchantId");
+
 	public static string? PublicKey => Read("BRAINTREE_PUBLIC_KEY", "publicKey");
 
 	public static string? PrivateKey => Read("BRAINTREE_PRIVATE_KEY", "privateKey");

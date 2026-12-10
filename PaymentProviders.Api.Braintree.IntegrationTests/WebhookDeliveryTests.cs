@@ -44,6 +44,53 @@ public class WebhookDeliveryTests : TestsBase
 		Assert.That(Read(webhook, delivery)!.Subject, Is.Not.Null);
 	}
 
+	[Test]
+	public async Task OpenedDispute_SendsDisputeOpened()
+	{
+		await using var customer = await CustomerScope.CreateAsync();
+		await OpenDisputeAsync(customer);
+
+		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeOpened)).Subject, Is.Not.Null);
+	}
+
+	[Test]
+	public async Task AcceptedDispute_SendsDisputeAccepted()
+	{
+		await using var customer = await CustomerScope.CreateAsync();
+		var (_, dispute) = await OpenDisputeAsync(customer);
+		Ok(await Client.Disputes.AcceptDisputeAsync(new AcceptDisputeInput { DisputeId = dispute }));
+
+		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeAccepted)).Subject, Is.Not.Null);
+	}
+
+	[Test]
+	public async Task Subscription_SendsActiveAndCanceled()
+	{
+		var plan = await RecurringBillingTests.SubscriptionPlanAsync();
+		await using var customer = await CustomerScope.CreateAsync();
+		var method = await customer.VaultCardAsync();
+		var subscription = Ok(await Client.RecurringBilling.CreateRecurringBillingSubscriptionAsync(new CreateRecurringBillingSubscriptionInput
+			{ PlanId = plan, PaymentMethodId = method, Price = RecurringBillingTests.UniquePrice() })).Value!.Subscription!.Id!;
+		try
+		{
+			Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionWentActive)).Subject, Is.Not.Null);
+			Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionChargedSuccessfully)).Subject, Is.Not.Null);
+		}
+		finally
+		{
+			Ok(await Client.RecurringBilling.CancelRecurringBillingSubscriptionAsync(new CancelRecurringBillingSubscriptionInput { SubscriptionId = subscription }));
+		}
+
+		Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionCanceled)).Subject, Is.Not.Null);
+	}
+
+	private async Task<BraintreeWebhookNotification> WaitForAsync(string kind)
+	{
+		var webhook = new BraintreeWebhook(BraintreeTestConfig.PublicKey!, BraintreeTestConfig.PrivateKey!);
+		var delivery = await _inbox.WaitForAsync(candidate => Read(webhook, candidate)?.Kind == kind, Delivery, kind);
+		return Read(webhook, delivery)!;
+	}
+
 	private static BraintreeWebhookNotification? Read(BraintreeWebhook webhook, WebhookDelivery delivery)
 	{
 		var form = HttpUtility.ParseQueryString(delivery.Text);
