@@ -2,6 +2,7 @@
 
 [![pipeline status](https://img.shields.io/gitlab/pipeline-status/payments%2Fapi%2Fbraintree?gitlab_url=https%3A%2F%2Fgit.lytvyn.org&branch=main)](https://git.lytvyn.org/payments/api/braintree/-/pipelines)
 [![coverage](https://img.shields.io/gitlab/pipeline-coverage/payments%2Fapi%2Fbraintree?gitlab_url=https%3A%2F%2Fgit.lytvyn.org&branch=main)](https://git.lytvyn.org/payments/api/braintree/-/pipelines)
+[![endpoints](https://img.shields.io/endpoint?url=https%3A%2F%2Fgit.lytvyn.org%2Fapi%2Fv4%2Fprojects%2Fpayments%252Fapi%252Fbraintree%2Fjobs%2Fartifacts%2Fmain%2Fraw%2FTestResults%2Fendpoints.json%3Fjob%3Dintegration-tests)](https://git.lytvyn.org/payments/api/braintree/-/jobs/artifacts/main/raw/TestResults/endpoints.txt?job=integration-tests)
 [![NuGet version](https://img.shields.io/nuget/v/PaymentProviders.Api.Braintree)](https://www.nuget.org/packages/PaymentProviders.Api.Braintree)
 [![NuGet downloads](https://img.shields.io/nuget/dt/PaymentProviders.Api.Braintree)](https://www.nuget.org/packages/PaymentProviders.Api.Braintree)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](https://git.lytvyn.org/payments/api/braintree/-/blob/main/LICENSE)
@@ -265,6 +266,21 @@ The unit tests need no Braintree account:
 ```
 dotnet test PaymentProviders.Api.Braintree.UnitTests
 ```
+
+The integration tests call the Braintree sandbox with the API keys of a sandbox account. Provide them through the
+`BRAINTREE_PUBLIC_KEY` and `BRAINTREE_PRIVATE_KEY` environment variables (or a JSON file with `publicKey` and
+`privateKey` members, named by `BRAINTREE_KEY_FILE`) and run:
+
+```
+dotnet test PaymentProviders.Api.Braintree.IntegrationTests
+```
+
+Without keys these tests are skipped. Every query and mutation of the client is called, or listed with the reason in
+`SandboxLimits.cs`; the run writes `endpoints.txt` with one line per operation, and the endpoints badge above is built
+from it. The webhook test additionally needs `WEBHOOK_INBOX_URL`, `WEBHOOK_INBOX_TOKEN` and `BRAINTREE_WEBHOOK_CHANNEL`:
+a webhook destination of the sandbox account must point to that inbox channel. The test settles a sandbox transaction,
+waits for the real delivery and verifies its signature. Webhook kinds that a test cannot trigger are listed with their
+reason in `WebhookLimits.cs`.
 
 ## License
 
