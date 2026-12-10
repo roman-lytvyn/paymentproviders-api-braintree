@@ -60,7 +60,7 @@ public class BraintreeWebhook
 			var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 			using var reader = XmlReader.Create(new StringReader(xml), settings);
 			var root = XDocument.Load(reader).Root;
-			return root == null ? null : BraintreeWebhookNotification.Read(root);
+			return root == null ? null : BraintreeWebhookNotificationReader.Read(root);
 		}
 		catch (Exception ex) when (ex is FormatException or XmlException)
 		{
