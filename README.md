@@ -278,9 +278,10 @@ dotnet test PaymentProviders.Api.Braintree.IntegrationTests
 Without keys these tests are skipped. Every query and mutation of the client is called, or listed with the reason in
 `SandboxLimits.cs`; the run writes `endpoints.txt` with one line per operation, and the endpoints badge above is built
 from it. The signature tests build and sign their own webhooks and need only the keys. The delivery tests additionally need `WEBHOOK_INBOX_URL`, `WEBHOOK_INBOX_TOKEN` and `BRAINTREE_WEBHOOK_CHANNEL`:
-a webhook destination of the sandbox account must point to that inbox channel. They settle a transaction, raise and accept a dispute and run a subscription,
+a webhook destination of the sandbox account must point to that inbox channel. They raise, accept and finalize disputes and run a subscription,
 wait for the real deliveries and verify their signatures. Webhook kinds that a test cannot trigger are listed with their
-reason in `WebhookLimits.cs`.
+reason in `WebhookLimits.cs`; Braintree sends no `transaction_*` webhook for sandbox transactions, even ones moved with
+sandbox settlement.
 
 ## License
 

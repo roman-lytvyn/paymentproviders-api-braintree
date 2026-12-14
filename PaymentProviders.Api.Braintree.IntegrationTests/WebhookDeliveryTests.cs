@@ -32,25 +32,33 @@ public class WebhookDeliveryTests : TestsBase
 	}
 
 	[Test]
-	public async Task SettledTransaction_SendsTransactionSettled()
-	{
-		var id = await ChargeAsync();
-		Ok(await Client.Transactions.SandboxSettleTransactionAsync(new SandboxSettleTransactionInput { TransactionId = id, SettlementState = SandboxSettlementState.Settled }));
-
-		var webhook = new BraintreeWebhook(BraintreeTestConfig.PublicKey!, BraintreeTestConfig.PrivateKey!);
-		var delivery = await _inbox.WaitForAsync(candidate => Read(webhook, candidate)?.Kind == BraintreeWebhookKinds.TransactionSettled,
-			Delivery, BraintreeWebhookKinds.TransactionSettled);
-
-		Assert.That(Read(webhook, delivery)!.Subject, Is.Not.Null);
-	}
-
-	[Test]
 	public async Task OpenedDispute_SendsDisputeOpened()
 	{
 		await using var customer = await CustomerScope.CreateAsync();
 		await OpenDisputeAsync(customer);
 
 		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeOpened)).Subject, Is.Not.Null);
+	}
+
+	[Test]
+	public async Task FinalizedDispute_SendsDisputeDisputed()
+	{
+		await using var customer = await CustomerScope.CreateAsync();
+		var (_, dispute) = await OpenDisputeAsync(customer);
+		foreach (var (category, content) in new[]
+		{
+			(DisputeTextEvidenceCategory.PurchaserName, "Jane Doe"),
+			(DisputeTextEvidenceCategory.DownloadDateTime, "2026-01-15T10:00:00Z"),
+			(DisputeTextEvidenceCategory.DeviceId, "device-1"),
+			(DisputeTextEvidenceCategory.DeviceName, "Example Phone"),
+			(DisputeTextEvidenceCategory.PurchaserIpAddress, "203.0.113.7"),
+			(DisputeTextEvidenceCategory.PurchaserEmailAddress, "jane.doe@example.com"),
+			(DisputeTextEvidenceCategory.GeographicalLocation, "Chicago, IL")
+		})
+			Ok(await Client.Disputes.CreateDisputeTextEvidenceAsync(new CreateDisputeTextEvidenceInput { DisputeId = dispute, Category = category, Content = content }));
+		Ok(await Client.Disputes.FinalizeDisputeAsync(new FinalizeDisputeInput { DisputeId = dispute }));
+
+		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeDisputed)).Subject, Is.Not.Null);
 	}
 
 	[Test]

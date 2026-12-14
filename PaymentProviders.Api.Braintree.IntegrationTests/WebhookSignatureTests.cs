@@ -43,6 +43,17 @@ public class WebhookSignatureTests
 		Assert.That(notification!.Subject, Is.Not.Null);
 	}
 
+	/// <summary>The form of Braintree's own sample notifications: a signed payload with the kind and a minimal subject.</summary>
+	[TestCaseSource(typeof(WebhookLimits), nameof(WebhookLimits.LibraryKinds))]
+	public void SampleNotificationOfEveryKind_IsVerifiedAndRead(string kind)
+	{
+		var payload = Payload(kind, "<sample><id>sample-id</id></sample>");
+
+		var notification = _webhook.Parse(Signature(payload), payload);
+
+		Assert.That(notification?.Kind, Is.EqualTo(kind));
+	}
+
 	[Test]
 	public void TamperedPayload_IsRejected()
 	{

@@ -11,7 +11,7 @@ public static class WebhookLimits
 	/// <summary>The kinds the delivery tests receive.</summary>
 	public static IReadOnlyCollection<string> Delivered { get; } = new[]
 	{
-		BraintreeWebhookKinds.TransactionSettled, BraintreeWebhookKinds.DisputeOpened, BraintreeWebhookKinds.DisputeAccepted,
+		BraintreeWebhookKinds.DisputeOpened, BraintreeWebhookKinds.DisputeAccepted, BraintreeWebhookKinds.DisputeDisputed,
 		BraintreeWebhookKinds.SubscriptionWentActive, BraintreeWebhookKinds.SubscriptionChargedSuccessfully, BraintreeWebhookKinds.SubscriptionCanceled
 	};
 
@@ -19,6 +19,8 @@ public static class WebhookLimits
 
 	private static string Reason(string kind)
 	{
+		if (kind.StartsWith("transaction_", StringComparison.Ordinal))
+			return "Not sent for sandbox transactions, including ones moved with sandboxSettleTransaction; Braintree sends it for real settlement, disbursement or review, which the sandbox does not run on demand.";
 		if (kind.StartsWith("dispute_", StringComparison.Ordinal))
 			return "Follows a dispute outcome the sandbox does not produce on demand (a won, lost, expired or reviewed dispute needs Braintree or the card network to decide).";
 		if (kind.StartsWith("subscription_", StringComparison.Ordinal))
