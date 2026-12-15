@@ -23,7 +23,14 @@ dotnet add package PaymentProviders.Api.Braintree
 
 ## Quick start
 
-Take the public and private key of your sandbox from the Braintree control panel, then charge a payment method.
+1. Sign in to the [Braintree sandbox control panel](https://sandbox.braintreegateway.com/login) (the live control panel
+   is at https://www.braintreegateway.com/login).
+2. Open Settings > API and generate a key. The page shows the merchant ID, the public key and the private key. See
+   [gateway credentials](https://developer.paypal.com/braintree/articles/control-panel/important-gateway-credentials).
+3. `paymentMethodId` is the token of a stored payment method. Your checkout page creates it with
+   [Drop-in or Hosted Fields](https://developer.paypal.com/braintree/docs/start/overview), or you vault a sandbox card in
+   the control panel under Customers.
+4. Charge the payment method:
 
 ```csharp
 using PaymentProviders.Api.Braintree;
