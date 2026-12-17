@@ -15,19 +15,35 @@ public class WalletsTests : TestsBase
 	}
 
 	[Test]
-	public async Task VenmoAccount_IsRefusedWithoutABuyerToken()
+	public async Task VenmoAccount_IsAuthorizedAndCharged()
 	{
-		Refused(await Client.Venmo.AuthorizeVenmoAccountAsync(new AuthorizeVenmoAccountInput { PaymentMethodId = "unknown", Transaction = new TransactionInput { Amount = "1.00" } }));
-		Refused(await Client.Venmo.ChargeVenmoAccountAsync(new ChargeVenmoAccountInput { PaymentMethodId = "unknown", Transaction = new TransactionInput { Amount = "1.00" } }));
+		await using var customer = await CustomerScope.CreateAsync();
+		var method = await customer.VaultAsync("fake-venmo-account-nonce");
+		Ok(await Client.Venmo.AuthorizeVenmoAccountAsync(new AuthorizeVenmoAccountInput { PaymentMethodId = method, Transaction = new TransactionInput { Amount = "1.00", OrderId = Unique("venmo") } }));
+		Ok(await Client.Venmo.ChargeVenmoAccountAsync(new ChargeVenmoAccountInput { PaymentMethodId = method, Transaction = new TransactionInput { Amount = "1.00", OrderId = Unique("venmo") } }));
+	}
+
+	[Test]
+	public async Task GooglePayNonce_IsVaultedAndCharged()
+	{
+		await using var customer = await CustomerScope.CreateAsync();
+		var method = await customer.VaultAsync("fake-android-pay-nonce");
+		Ok(await Client.Transactions.ChargePaymentMethodAsync(new ChargePaymentMethodInput { PaymentMethodId = method, Transaction = new TransactionInput { Amount = "1.00", OrderId = Unique("gpay") } }));
+	}
+
+	[Test]
+	public async Task PayPalNonces_AreRefusedUntilThePayPalAccountAcceptsThem()
+	{
+		Refused(await Client.PayPal.AuthorizePayPalAccountAsync(new AuthorizePayPalAccountInput { PaymentMethodId = "fake-paypal-future-nonce", Transaction = new TransactionInput { Amount = "1.00", OrderId = Unique("paypal") } }));
+		Refused(await Client.PayPal.ChargePayPalAccountAsync(new ChargePayPalAccountInput { PaymentMethodId = "fake-paypal-future-nonce", Transaction = new TransactionInput { Amount = "1.00", OrderId = Unique("paypal") } }));
 	}
 
 	[Test]
 	public async Task PayPal_IsRefusedWithoutALinkedAccount()
 	{
-		var merchantAccount = BraintreeTestConfig.MerchantId;
 		var amount = new MonetaryAmountInput { Value = "5.00", CurrencyCode = "USD" };
-		Refused(await Client.PayPal.CreatePayPalOneTimePaymentAsync(new CreatePayPalOneTimePaymentInput { MerchantAccountId = merchantAccount, Amount = amount, ReturnUrl = "https://example.com/return", CancelUrl = "https://example.com/cancel", Intent = PayPalIntent.Sale }));
-		Refused(await Client.PayPal.CreatePayPalBillingAgreementAsync(new CreatePayPalBillingAgreementInput { MerchantAccountId = merchantAccount, ReturnUrl = "https://example.com/return", CancelUrl = "https://example.com/cancel", Description = "Example" }));
+		Refused(await Client.PayPal.CreatePayPalOneTimePaymentAsync(new CreatePayPalOneTimePaymentInput { MerchantAccountId = "lytvyn", Amount = amount, ReturnUrl = "https://example.com/return", CancelUrl = "https://example.com/cancel", Intent = PayPalIntent.Sale }));
+		Refused(await Client.PayPal.CreatePayPalBillingAgreementAsync(new CreatePayPalBillingAgreementInput { MerchantAccountId = "lytvyn", ReturnUrl = "https://example.com/return", CancelUrl = "https://example.com/cancel", Description = "Example" }));
 		Refused(await Client.PayPal.GetOrderDetailsAsync(new PayPalOrderDetailsInput { OrderId = "unknown" }));
 		Refused(await Client.PayPal.GetBillingAgreementDetailsAsync(new PayPalBillingAgreementDetailsInput { BillingAgreementToken = "unknown" }));
 		Refused(await Client.PayPal.TokenizePayPalOneTimePaymentAsync(new TokenizePayPalOneTimePaymentInput { PaypalOneTimePayment = new PayPalOneTimePaymentInput { PayerId = "unknown", PaymentId = "unknown" } }));
@@ -46,6 +62,7 @@ public class WalletsTests : TestsBase
 		{
 			PaymentContext = new LocalPaymentContextInput
 			{
+				MerchantAccountId = "lytvyn_eur",
 				Amount = new MonetaryAmountInput { Value = "5.00", CurrencyCode = "EUR" }, Type = LocalPaymentMethodType.Ideal, CountryCode = "NL",
 				ReturnUrl = "https://example.com/return", CancelUrl = "https://example.com/cancel",
 				PayerInfo = new LocalPaymentPayerInfoInput { GivenName = "Jane", Surname = "Doe", Email = Email() }

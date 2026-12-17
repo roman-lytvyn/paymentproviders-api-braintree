@@ -230,8 +230,12 @@ app.MapPost("/braintree/webhooks", async (HttpRequest request) =>
 
     if (notification.Kind == BraintreeWebhookKinds.TransactionSettled)
     {
-        var transactionId = (string?)notification.Subject?.Element("transaction")?.Element("id");
-        // handle the transaction
+        var transaction = notification.Transaction!;
+        Console.WriteLine($"{transaction.Id}: {transaction.Amount} {transaction.CurrencyIsoCode}");
+    }
+    else if (notification.Dispute is { } dispute)
+    {
+        Console.WriteLine($"{dispute.Id} is {dispute.Status}, reply by {dispute.ReplyByDate}");
     }
 
     return Results.Ok();
@@ -240,6 +244,15 @@ app.MapPost("/braintree/webhooks", async (HttpRequest request) =>
 app.MapGet("/braintree/webhooks", (HttpRequest request) =>
     webhook.AnswerChallenge(request.Query["bt_challenge"]) is { } answer ? Results.Text(answer) : Results.BadRequest());
 ```
+
+Every notification is typed. The property that matches `Kind` is filled in: `Transaction`, `TransactionReview`,
+`Disbursement`, `Dispute`, `Subscription` (with its `Transactions`), `MerchantAccount`, `PartnerMerchant`,
+`ConnectedMerchant`, `OAuthAccessRevocation`, `AccountUpdaterDailyReport`, `GrantedPaymentMethodUpdate`, `PaymentMethod`,
+`PaymentMethodCustomerDataUpdate`, `LocalPayment` and `Check`. A notification about a failed operation, such as
+`subscription_charged_unsuccessfully`, also carries `Message` and `Errors`. Amounts are `decimal`, timestamps are
+`DateTimeOffset`, dates such as `ReplyByDate` are `yyyy-MM-dd` strings like everywhere else in this client, and values
+Braintree leaves out are `null`. Each typed object keeps its `Xml` and the notification keeps `Subject` and `Xml` for
+fields the properties do not cover.
 
 ## Logging
 

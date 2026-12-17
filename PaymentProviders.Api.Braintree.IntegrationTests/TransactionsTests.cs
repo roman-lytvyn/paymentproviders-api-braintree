@@ -75,11 +75,11 @@ public class TransactionsTests : TestsBase
 	{
 		await using var customer = await CustomerScope.CreateAsync();
 		var method = await customer.VaultCardAsync();
-		var authorized = Ok(await Client.Transactions.AuthorizePaymentMethodAsync(new AuthorizePaymentMethodInput { PaymentMethodId = method, Transaction = new TransactionInput { Amount = "30.00" } })).Value!.Transaction!.Id!;
+		var authorized = Ok(await Client.Transactions.AuthorizePaymentMethodAsync(new AuthorizePaymentMethodInput { PaymentMethodId = method, Transaction = new TransactionInput { Amount = "30.00", OrderId = Unique("restricted"), CustomFields = new() { new CustomFieldInput { Name = "test_field", Value = "start" } } } })).Value!.Transaction!.Id!;
 
 		Refused(await Client.Transactions.PartialCaptureTransactionAsync(new PartialCaptureTransactionInput { TransactionId = authorized, Transaction = new PartialCaptureTransactionOptionsInput { Amount = "10.00", FinalCapture = true } }));
 		Refused(await Client.Transactions.UpdateTransactionAmountAsync(new UpdateTransactionAmountInput { TransactionId = authorized, Amount = "25.00" }));
-		Refused(await Client.Transactions.UpdateCustomFieldsAsync(new UpdateCustomFieldsInput { Id = authorized, CustomFields = new() { new CustomFieldInput { Name = "reference", Value = "abc" } } }));
+		Ok(await Client.Transactions.UpdateCustomFieldsAsync(new UpdateCustomFieldsInput { Id = authorized, CustomFields = new() { new CustomFieldInput { Name = "test_field", Value = "abc" } } }));
 		Refused(await Client.Transactions.CreateTransactionPackageTrackingAsync(new CreateTransactionPackageTrackingInput { TransactionId = authorized, TrackingNumber = "1Z999", Carrier = "UPS" }));
 		Refused(await Client.Transactions.RefundCreditCardAsync(new RefundCreditCardInput { PaymentMethodId = method, Refund = new DetachedRefundInput { Amount = "1.00" } }));
 		Refused(await Client.Transactions.CreateOfflineDeclinedTransactionAsync(new CreateOfflineDeclinedTransactionInput { PaymentMethodId = method, Transaction = new TransactionInput { Amount = "3.00" } }));

@@ -1,5 +1,4 @@
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace PaymentProviders.Api.Braintree.Models;
 
@@ -26,7 +25,7 @@ public class PaymentStatusEvent
 	public bool? Terminal { get; set; }
 
 	[JsonProperty("processorResponse")]
-	public dynamic? ProcessorResponse { get; set; }
+	public PaymentStatusEventProcessorResponse? ProcessorResponse { get; set; }
 
 	[JsonProperty("networkResponse")]
 	public PaymentNetworkResponse? NetworkResponse { get; set; }

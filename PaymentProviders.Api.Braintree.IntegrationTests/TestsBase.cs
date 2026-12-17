@@ -133,6 +133,15 @@ public abstract class TestsBase
 			return id;
 		}
 
+		/// <summary>Vaults a payment method nonce or token for the customer and returns the token of the vaulted method.</summary>
+		public async Task<string> VaultAsync(string paymentMethodId)
+		{
+			var response = Ok(await Client.PaymentMethods.VaultPaymentMethodAsync(new VaultPaymentMethodInput { PaymentMethodId = paymentMethodId, CustomerId = Id }));
+			var id = response.Value!.PaymentMethod!.Id!;
+			_methods.Add(id);
+			return id;
+		}
+
 		public async ValueTask DisposeAsync()
 		{
 			foreach (var method in _methods)

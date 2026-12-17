@@ -37,7 +37,15 @@ public class WebhookDeliveryTests : TestsBase
 		await using var customer = await CustomerScope.CreateAsync();
 		await OpenDisputeAsync(customer);
 
-		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeOpened)).Subject, Is.Not.Null);
+		var dispute = (await WaitForAsync(BraintreeWebhookKinds.DisputeOpened)).Dispute!;
+
+		Assert.Multiple(() =>
+		{
+			Assert.That(dispute.Id, Is.Not.Empty);
+			Assert.That(dispute.Kind, Is.EqualTo("chargeback"));
+			Assert.That(dispute.Amount, Is.GreaterThan(0));
+			Assert.That(dispute.ReplyByDate, Is.Not.Null);
+		});
 	}
 
 	[Test]
@@ -58,7 +66,7 @@ public class WebhookDeliveryTests : TestsBase
 			Ok(await Client.Disputes.CreateDisputeTextEvidenceAsync(new CreateDisputeTextEvidenceInput { DisputeId = dispute, Category = category, Content = content }));
 		Ok(await Client.Disputes.FinalizeDisputeAsync(new FinalizeDisputeInput { DisputeId = dispute }));
 
-		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeDisputed)).Subject, Is.Not.Null);
+		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeDisputed)).Dispute!.Id, Is.Not.Empty);
 	}
 
 	[Test]
@@ -68,7 +76,7 @@ public class WebhookDeliveryTests : TestsBase
 		var (_, dispute) = await OpenDisputeAsync(customer);
 		Ok(await Client.Disputes.AcceptDisputeAsync(new AcceptDisputeInput { DisputeId = dispute }));
 
-		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeAccepted)).Subject, Is.Not.Null);
+		Assert.That((await WaitForAsync(BraintreeWebhookKinds.DisputeAccepted)).Dispute!.Status, Is.EqualTo("accepted"));
 	}
 
 	[Test]
@@ -81,15 +89,17 @@ public class WebhookDeliveryTests : TestsBase
 			{ PlanId = plan, PaymentMethodId = method, Price = RecurringBillingTests.UniquePrice() })).Value!.Subscription!.Id!;
 		try
 		{
-			Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionWentActive)).Subject, Is.Not.Null);
-			Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionChargedSuccessfully)).Subject, Is.Not.Null);
+			Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionWentActive)).Subscription!.Status, Is.EqualTo("Active"));
+			var charged = (await WaitForAsync(BraintreeWebhookKinds.SubscriptionChargedSuccessfully)).Subscription!;
+			Assert.That(charged.Id, Is.Not.Empty);
+			Assert.That(charged.Transactions, Is.Not.Empty);
 		}
 		finally
 		{
 			Ok(await Client.RecurringBilling.CancelRecurringBillingSubscriptionAsync(new CancelRecurringBillingSubscriptionInput { SubscriptionId = subscription }));
 		}
 
-		Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionCanceled)).Subject, Is.Not.Null);
+		Assert.That((await WaitForAsync(BraintreeWebhookKinds.SubscriptionCanceled)).Subscription!.Status, Is.EqualTo("Canceled"));
 	}
 
 	private async Task<BraintreeWebhookNotification> WaitForAsync(string kind)
