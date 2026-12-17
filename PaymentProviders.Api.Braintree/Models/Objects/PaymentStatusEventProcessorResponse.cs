@@ -2,7 +2,7 @@ using Newtonsoft.Json;
 
 namespace PaymentProviders.Api.Braintree.Models;
 
-/// <summary>The <c>processorResponse</c> of <c>PaymentStatusEvent</c>: the fields of <c>TransactionAuthorizationProcessorResponse</c>, <c>TransactionSettlementProcessorResponse</c>, <c>TransactionAuthorizationAdjustmentProcessorResponse</c>.</summary>
+/// <summary>The <c>processorResponse</c> of <c>PaymentStatusEvent</c>: the fields of <c>TransactionAuthorizationProcessorResponse</c>, <c>TransactionSettlementProcessorResponse</c>.</summary>
 public class PaymentStatusEventProcessorResponse
 {
 	[JsonProperty("legacyCode")]
@@ -40,7 +40,4 @@ public class PaymentStatusEventProcessorResponse
 
 	[JsonProperty("achRejectReason")]
 	public string? AchRejectReason { get; set; }
-
-	[JsonProperty("declineType")]
-	public string? DeclineType { get; set; }
 }
