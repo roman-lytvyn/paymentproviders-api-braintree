@@ -1,0 +1,28 @@
+using Newtonsoft.Json;
+
+namespace PaymentProviders.Api.Braintree.Models;
+
+/// <summary>The <c>RequestSignaturePromptFromInStoreReaderInput</c> input.</summary>
+public class RequestSignaturePromptFromInStoreReaderInput
+{
+	[JsonProperty("clientMutationId")]
+	public string? ClientMutationId { get; set; }
+
+	[JsonProperty("readerId")]
+	public string? ReaderId { get; set; }
+
+	[JsonProperty("title")]
+	public string? Title { get; set; }
+
+	[JsonProperty("waitForNextRequest")]
+	public bool? WaitForNextRequest { get; set; }
+
+	[JsonProperty("displayTimeout")]
+	public long? DisplayTimeout { get; set; }
+
+	[JsonProperty("cancellationText")]
+	public string? CancellationText { get; set; }
+
+	[JsonProperty("confirmationText")]
+	public string? ConfirmationText { get; set; }
+}
